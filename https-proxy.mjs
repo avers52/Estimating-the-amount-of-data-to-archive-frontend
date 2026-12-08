@@ -23,6 +23,8 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.ico': 'image/x-icon',
@@ -84,10 +86,46 @@ function serveStaticFile(req, res) {
     fileToServe = path.join(DIST_DIR, 'index.html');
   }
 
+  const stat = fs.statSync(fileToServe);
+  const fileSize = stat.size;
   const ext = path.extname(fileToServe).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const range = req.headers.range;
 
-  res.writeHead(200, { 'Content-Type': contentType });
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+    if (!match) {
+      res.writeHead(416, { 'Content-Range': `bytes */${fileSize}` });
+      res.end();
+      return;
+    }
+
+    const start = match[1] ? Number(match[1]) : 0;
+    const end = match[2] ? Number(match[2]) : fileSize - 1;
+
+    if (Number.isNaN(start) || Number.isNaN(end) || start > end || end >= fileSize) {
+      res.writeHead(416, { 'Content-Range': `bytes */${fileSize}` });
+      res.end();
+      return;
+    }
+
+    const chunkSize = end - start + 1;
+    res.writeHead(206, {
+      'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': chunkSize,
+      'Content-Type': contentType,
+    });
+
+    fs.createReadStream(fileToServe, { start, end }).pipe(res);
+    return;
+  }
+
+  res.writeHead(200, {
+    'Content-Length': fileSize,
+    'Accept-Ranges': 'bytes',
+    'Content-Type': contentType,
+  });
   fs.createReadStream(fileToServe).pipe(res);
 }
 
