@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { CompressionAlgorithmsService } from '../../api/client';
 import { MOCK_ALGORITHMS } from '../../mocks/algorithms.mock';
-import { Algorithm } from '../../types/algorithm';
+import { Algorithm, CatalogResponse } from '../../types/algorithm';
 import type { RootState } from '../index';
 
 const IS_PAGES_MOCK = import.meta.env.VITE_FORCE_MOCK === 'true';
@@ -9,6 +9,11 @@ const IS_PAGES_MOCK = import.meta.env.VITE_FORCE_MOCK === 'true';
 interface AlgoState {
   items: Algorithm[];
   feedItem: Algorithm | null;
+  total: number;
+  queryMs: number | null;
+  catalogRequestId: string | null;
+  catalogRequestKey: string | null;
+  feedRequestId: string | null;
   loading: boolean;
   error: string | null;
 }
@@ -16,104 +21,56 @@ interface AlgoState {
 const initialState: AlgoState = {
   items: [],
   feedItem: null,
+  total: 0,
+  queryMs: null,
+  catalogRequestId: null,
+  catalogRequestKey: null,
+  feedRequestId: null,
   loading: false,
   error: null,
 };
 
+export const PAGE_SIZE = 12;
+type CatalogArgs = { minRatio: number; page: number };
+const catalogKey = (args: CatalogArgs) => `${args.minRatio}:${args.page}`;
+
 export const fetchAlgorithmsThunk = createAsyncThunk(
   'algorithms/fetchAll',
-  async (minRatio: number, { getState, rejectWithValue }) => {
+  async ({ minRatio, page }: CatalogArgs, { rejectWithValue }) => {
     if (IS_PAGES_MOCK) {
-      return MOCK_ALGORITHMS.filter((a) => Number(a.compression_ratio) >= minRatio);
+      const filtered = MOCK_ALGORITHMS.filter(a => Number(a.compression_ratio) >= minRatio)
+        .sort((a,b) => Number(a.compression_ratio) - Number(b.compression_ratio) || a.algorithm_id - b.algorithm_id);
+      return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, limit: PAGE_SIZE, query_ms: null } as CatalogResponse;
     }
-
-    const state = getState() as RootState;
-    const isGuest = !state.auth.isAuthenticated;
-
     try {
-      const data = await CompressionAlgorithmsService.compressionAlgorithmsControllerGetCatalog(minRatio);
-      return (data as unknown as Algorithm[]) || [];
+      const data = await CompressionAlgorithmsService.compressionAlgorithmsControllerGetCatalog(minRatio, page, PAGE_SIZE);
+      if (!data || !Array.isArray(data.items) || !Number.isInteger(data.total)) throw new Error('Backend должен возвращать items и total');
+      return data as CatalogResponse;
     } catch (err: any) {
-      if (isGuest) {
-        return MOCK_ALGORITHMS.filter((a) => Number(a.compression_ratio) >= minRatio);
-      }
       return rejectWithValue(err?.body?.message || err?.message || 'Ошибка загрузки каталога');
     }
+  },
+  {
+    // React.StrictMode mounts effects twice in development. Avoid duplicate guest sessions.
+    condition: (args, { getState }) => (getState() as RootState).algorithms.catalogRequestKey !== catalogKey(args),
   }
 );
 
 export const fetchFeedThunk = createAsyncThunk(
   'algorithms/fetchFeed',
-  async (
-    { id, next }: { id?: number; next?: boolean },
-    { getState, rejectWithValue }
-  ) => {
-    const state = getState() as RootState;
-    const isGuest = !state.auth.isAuthenticated;
-    const minRatio = state.filter.minRatio;
-
-    const getMockFeedItem = () => {
-      const filteredMocks = MOCK_ALGORITHMS.filter(
-        (a) => Number(a.compression_ratio) >= minRatio
-      );
-      if (!filteredMocks.length) return null;
-
-      if (id !== undefined) {
-        const idx = filteredMocks.findIndex((a) => a.algorithm_id === id);
-        if (idx !== -1) {
-          const nextIdx = next ? (idx + 1) % filteredMocks.length : idx;
-          return filteredMocks[nextIdx];
-        }
-      }
-      return filteredMocks[0];
-    };
-
+  async ({ id, next }: { id?: number; next?: boolean }, { rejectWithValue }) => {
     if (IS_PAGES_MOCK) {
-      return getMockFeedItem();
+      if (!MOCK_ALGORITHMS.length) return null;
+      const index = MOCK_ALGORITHMS.findIndex(a => a.algorithm_id === id);
+      return MOCK_ALGORITHMS[index < 0 ? 0 : next ? (index + 1) % MOCK_ALGORITHMS.length : index];
     }
-
     try {
-      if (id !== undefined && next === false) {
-        const single = await CompressionAlgorithmsService.compressionAlgorithmsControllerGetFeed(id, false);
-        if (single) return single as unknown as Algorithm;
-      }
-
-      const rawCatalog = await CompressionAlgorithmsService.compressionAlgorithmsControllerGetCatalog(minRatio);
-      const filteredList = ((rawCatalog as unknown as Algorithm[]) || []).filter(
-        (item) => Number(item.compression_ratio) >= minRatio
-      );
-
-      if (!filteredList.length) {
-        return null;
-      }
-
-      let targetItem: Algorithm = filteredList[0];
-      if (id !== undefined) {
-        const currentIndex = filteredList.findIndex((item) => item.algorithm_id === id);
-        if (currentIndex !== -1) {
-          const nextIndex = next ? (currentIndex + 1) % filteredList.length : currentIndex;
-          targetItem = filteredList[nextIndex];
-        }
-      }
-
-      try {
-        const fullFeedItem = await CompressionAlgorithmsService.compressionAlgorithmsControllerGetFeed(
-          targetItem.algorithm_id,
-          false
-        );
-        if (fullFeedItem) return fullFeedItem as unknown as Algorithm;
-      } catch {
-        // Fallback на элемент из списка
-      }
-
-      return targetItem;
+      return await CompressionAlgorithmsService.compressionAlgorithmsControllerGetFeed(id, next ?? false) as Algorithm;
     } catch (err: any) {
-      if (isGuest) {
-        return getMockFeedItem();
-      }
       return rejectWithValue(err?.body?.message || err?.message || 'Ошибка загрузки ленты');
     }
-  }
+  },
+  { condition: (_, { getState }) => !(getState() as RootState).algorithms.feedRequestId }
 );
 
 export const toggleLikeThunk = createAsyncThunk(
@@ -148,27 +105,43 @@ export const algoSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchAlgorithmsThunk.pending, (state) => {
+      .addCase(fetchAlgorithmsThunk.pending, (state, action) => {
         state.loading = true;
         state.error = null;
+        state.catalogRequestId = action.meta.requestId;
+        state.catalogRequestKey = catalogKey(action.meta.arg);
       })
       .addCase(fetchAlgorithmsThunk.fulfilled, (state, action) => {
+        if (state.catalogRequestId !== action.meta.requestId) return;
         state.loading = false;
-        state.items = action.payload;
+        state.catalogRequestId = null;
+        state.catalogRequestKey = null;
+        state.items = action.payload.items;
+        state.total = action.payload.total;
+        state.queryMs = action.payload.query_ms;
       })
       .addCase(fetchAlgorithmsThunk.rejected, (state, action) => {
+        if (state.catalogRequestId !== action.meta.requestId) return;
         state.loading = false;
+        state.catalogRequestId = null;
+        state.catalogRequestKey = null;
         state.error = action.payload as string;
       })
-      .addCase(fetchFeedThunk.pending, (state) => {
+      .addCase(fetchFeedThunk.pending, (state, action) => {
         state.loading = true;
         state.error = null;
+        state.feedRequestId = action.meta.requestId;
+        if (!action.meta.arg.next) state.feedItem = null;
       })
       .addCase(fetchFeedThunk.fulfilled, (state, action) => {
+        if (state.feedRequestId !== action.meta.requestId) return;
+        state.feedRequestId = null;
         state.loading = false;
         state.feedItem = action.payload;
       })
       .addCase(fetchFeedThunk.rejected, (state, action) => {
+        if (state.feedRequestId !== action.meta.requestId) return;
+        state.feedRequestId = null;
         state.loading = false;
         state.error = action.payload as string;
       })

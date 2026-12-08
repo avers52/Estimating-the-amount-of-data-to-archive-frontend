@@ -30,7 +30,7 @@ interface FeedPageProps {
 
 export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageChange }) => {
   const dispatch = useAppDispatch();
-  const { feedItem, loading } = useAppSelector((state) => state.algorithms);
+  const { feedItem, loading, error } = useAppSelector((state) => state.algorithms);
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
   const [isExpanded, setIsExpanded] = useState(false);
@@ -41,7 +41,7 @@ export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageCha
     if (targetAlgorithmId !== undefined) {
       dispatch(fetchFeedThunk({ id: targetAlgorithmId, next: false }));
     } else {
-      dispatch(fetchFeedThunk({ next: true }));
+      dispatch(fetchFeedThunk({ next: false }));
     }
   }, [dispatch, targetAlgorithmId]);
 
@@ -83,10 +83,10 @@ export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageCha
     return (
       <div className="feed-shell text-center text-white p-4 justify-content-between align-items-center">
         <div className="my-auto">
-          <h5>Алгоритмы не найдены</h5>
+          <h5>{error ? String(error) : 'Алгоритмы не найдены'}</h5>
           <button
             className="btn btn-outline-light btn-sm mt-3"
-            onClick={() => dispatch(fetchFeedThunk({ next: true }))}
+            onClick={() => dispatch(fetchFeedThunk({ id: targetAlgorithmId, next: false }))}
           >
             Обновить
           </button>
@@ -124,6 +124,11 @@ export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageCha
           }}
         >
           {feedItem.algorithm_name}
+          {feedItem.feed_position !== undefined && (
+            <div className="text-center fw-normal" style={{ fontSize: '11px' }}>
+              Лента №{feedItem.feed_position} · {feedItem.feed_batch_position}/{feedItem.feed_batch_size}
+            </div>
+          )}
         </div>
       </div>
 
@@ -217,6 +222,7 @@ export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageCha
             'linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.7) 70%, transparent 100%)',
         }}
       >
+        {error && <div className="px-3 text-warning small">{String(error)}</div>}
         <div className="px-3 pb-2 text-white" style={{ maxWidth: 'calc(100% - 70px)' }}>
           <div
             style={{

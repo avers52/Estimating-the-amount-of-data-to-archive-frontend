@@ -9,6 +9,16 @@ export interface Algorithm {
   likes_count: number;
   is_creator?: number;
   is_liked?: number;
+  feed_position?: number;
+  feed_batch_position?: number;
+  feed_batch_size?: number;
   created_at?: string;
   configured_at?: string | null;
+}
+export interface CatalogResponse {
+  items: Algorithm[];
+  total: number;
+  page: number;
+  limit: number;
+  query_ms: number | null;
 }

@@ -10,17 +10,23 @@ export class Service {
     /**
      * Каталог опубликованных алгоритмов (публичный доступ без авторизации)
      * @param minCompressionRatio
+     * @param page
+     * @param limit
      * @returns any Список опубликованных алгоритмов сжатия
      * @throws ApiError
      */
     public static compressionAlgorithmsControllerGetCatalog(
         minCompressionRatio?: number,
+        page?: number,
+        limit?: number,
     ): CancelablePromise<any> {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/api/compression-algorithms',
             query: {
                 'min_compression_ratio': minCompressionRatio,
+                'page': page,
+                'limit': limit,
             },
         });
     }
