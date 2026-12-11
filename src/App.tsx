@@ -31,25 +31,31 @@ export function App() {
       )}
 
       {currentPage === 'feed' && (
-        <FeedPage
-          targetAlgorithmId={selectedAlgoId}
-          onPageChange={handlePageChange}
-        />
+        <div className="app-shell app-shell--feed">
+          <div className="feed-stage">
+            <FeedPage targetAlgorithmId={selectedAlgoId} />
+          </div>
+          <NavigationBar currentPage="feed" onPageChange={handlePageChange} darkTheme={true} />
+        </div>
       )}
 
       {currentPage === 'add' && (
-        <div className="app-shell app-shell--narrow">
-          <div className="flex-grow-1 overflow-auto p-3 p-md-4">
-            <AddAlgorithmPage onPublished={() => handlePageChange('catalog')} />
+        <div className="app-shell">
+          <div className="page-scroll p-3 p-md-4">
+            <div className="form-content">
+              <AddAlgorithmPage onPublished={() => handlePageChange('catalog')} />
+            </div>
           </div>
           <NavigationBar currentPage="add" onPageChange={handlePageChange} darkTheme={false} />
         </div>
       )}
 
       {currentPage === 'auth' && (
-        <div className="app-shell app-shell--narrow">
-          <div className="flex-grow-1 d-flex align-items-center justify-content-center p-3">
-            <AuthPage onSuccess={() => handlePageChange('catalog')} />
+        <div className="app-shell">
+          <div className="page-scroll auth-scroll p-3">
+            <div className="form-content">
+              <AuthPage onSuccess={() => handlePageChange('catalog')} />
+            </div>
           </div>
           <NavigationBar currentPage="auth" onPageChange={handlePageChange} darkTheme={false} />
         </div>

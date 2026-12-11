@@ -19,9 +19,7 @@ body,
   color: #0f172a;
 }
 
-/* Адаптивный контейнер приложения:
-   - на мобильных (< 576px): 100% ширины и высоты экрана
-   - на планшетах и ПК (>= 576px): центрированный контейнер с отступами */
+/* Единая оболочка для всех экранов приложения */
 .app-wrapper {
   min-height: 100dvh;
   width: 100%;
@@ -34,19 +32,64 @@ body,
 
 .app-shell {
   width: 100%;
-  min-height: 100dvh;
+  height: 100dvh;
+  min-height: 0;
   background-color: #ffffff;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   overflow: hidden;
   position: relative;
 }
 
-/* Специальный контейнер для вертикальной видеоленты */
+/* Прокручивается только контент, а не нижняя навигация. */
+.app-shell > .flex-grow-1,
+.page-scroll,
+.feed-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.app-shell > :last-child {
+  flex-shrink: 0;
+}
+
+.page-scroll {
+  overflow-y: auto;
+}
+
+.form-content {
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+}
+
+.auth-scroll {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-scroll > .form-content {
+  margin-block: auto;
+  flex-shrink: 0;
+}
+
+/* Лента сохраняет вертикальный формат внутри общей оболочки. */
+.app-shell--feed {
+  background-color: #0f172a;
+}
+
+.feed-stage {
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+
 .feed-shell {
   width: 100%;
-  height: 100dvh;
+  max-width: 430px;
+  height: 100%;
+  min-height: 0;
   background-color: #000000;
   display: flex;
   flex-direction: column;
@@ -55,7 +98,6 @@ body,
   position: relative;
 }
 
-/* Планшеты и десктопы (>= 576px) */
 @media (min-width: 576px) {
   .app-wrapper {
     padding: 16px;
@@ -63,22 +105,9 @@ body,
 
   .app-shell {
     max-width: 1080px;
-    min-height: 82vh;
-    max-height: 90vh;
+    height: min(90dvh, calc(100dvh - 32px));
     border-radius: 24px;
     box-shadow: 0 20px 40px rgba(15, 23, 42, 0.1);
-  }
-
-  .app-shell--narrow {
-    max-width: 480px;
-  }
-
-  .feed-shell {
-    max-width: 430px;
-    height: 84vh;
-    max-height: 780px;
-    border-radius: 24px;
-    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
   }
 }
 

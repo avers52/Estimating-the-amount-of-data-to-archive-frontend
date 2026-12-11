@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Spinner } from 'react-bootstrap';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchFeedThunk, toggleLikeThunk } from '../store/slices/algoSlice';
-import { NavigationBar, PageType } from '../components/NavigationBar';
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
 const DEFAULT_VIDEO = `${BASE_URL}gzip_process.mp4`;
@@ -25,10 +24,9 @@ const resolvePublicUrl = (url: string | null | undefined, fallback: string): str
 
 interface FeedPageProps {
   targetAlgorithmId?: number;
-  onPageChange: (page: PageType) => void;
 }
 
-export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageChange }) => {
+export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId }) => {
   const dispatch = useAppDispatch();
   const { feedItem, loading, error } = useAppSelector((state) => state.algorithms);
   const { isAuthenticated } = useAppSelector((state) => state.auth);
@@ -91,7 +89,6 @@ export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageCha
             Обновить
           </button>
         </div>
-        <NavigationBar currentPage="feed" onPageChange={onPageChange} darkTheme={true} />
       </div>
     );
   }
@@ -135,7 +132,7 @@ export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageCha
       {/* Правые виджеты */}
       <div
         className="position-absolute d-flex flex-column align-items-center gap-3"
-        style={{ right: '14px', bottom: '75px', zIndex: 15 }}
+        style={{ right: '14px', bottom: '16px', zIndex: 15 }}
       >
         <div
           className="d-flex flex-column justify-content-center align-items-center rounded-circle shadow-sm text-white"
@@ -213,7 +210,7 @@ export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageCha
         </div>
       </div>
 
-      {/* Описание + навигация */}
+      {/* Описание */}
       <div
         className="w-100"
         style={{
@@ -258,7 +255,6 @@ export const FeedPage: React.FC<FeedPageProps> = ({ targetAlgorithmId, onPageCha
           </button>
         </div>
 
-        <NavigationBar currentPage="feed" onPageChange={onPageChange} darkTheme={true} />
       </div>
     </div>
   );
