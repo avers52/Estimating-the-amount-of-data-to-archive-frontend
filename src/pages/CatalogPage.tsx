@@ -59,7 +59,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({ onSelectAlgorithm, onP
 
         <div className="small text-muted mb-2" aria-live="polite">
           Найдено: {total.toLocaleString('ru-RU')} · по {PAGE_SIZE} на странице
-          {queryMs !== null && <> · БД: {queryMs.toFixed(2)} мс (выборка + подсчёт)</>}
+          {queryMs !== null && <> · БД: {queryMs.toFixed(2)} мс</>}
         </div>
         {import.meta.env.VITE_FORCE_MOCK === 'true' && <Alert variant="warning" className="py-2 small">Демонстрационный режим без БД и Redis</Alert>}
         {error ? (
